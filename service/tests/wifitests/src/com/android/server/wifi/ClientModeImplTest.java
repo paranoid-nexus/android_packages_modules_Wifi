@@ -1241,6 +1241,8 @@ public class ClientModeImplTest extends WifiBaseTest {
     @Test
     public void testConnect() throws Exception {
         connect(null);
+        verify(mWifiBlocklistMonitor).noteL2ConnectionEstablished(eq(TEST_BSSID_STR),
+                eq(mConnectedNetwork.SSID));
     }
 
     private void connect() throws Exception {
@@ -2423,6 +2425,21 @@ public class ClientModeImplTest extends WifiBaseTest {
         verify(mWifiRoamingConfigStore).getRoamingMode(TEST_SSID);
         verify(mWifiNative).setRoamingMode(anyString(),
                 eq(WifiManager.ROAMING_MODE_NORMAL));
+    }
+
+    /**
+     * Verify that when the primary connects with a pinned BSSID, firmware roaming
+     * is disabled (ROAMING_MODE_NONE) regardless of stored per-SSID roaming mode.
+     */
+    @Test
+    public void testPerSsidRoamingModePrimary_bssidPinned() throws Exception {
+        when(mWifiRoamingConfigStore.getRoamingMode(TEST_SSID)).thenReturn(
+                WifiManager.ROAMING_MODE_NORMAL);
+        mConnectedNetwork.BSSID = TEST_BSSID_STR;
+        connect();
+        verify(mWifiRoamingConfigStore, never()).getRoamingMode(anyString());
+        verify(mWifiNative).setRoamingMode(anyString(),
+                eq(WifiManager.ROAMING_MODE_NONE));
     }
 
     /**
@@ -11919,6 +11936,8 @@ public class ClientModeImplTest extends WifiBaseTest {
                 new NetworkConnectionEventInfo(0, TEST_WIFI_SSID, TEST_BSSID_STR, false, null));
         mLooper.dispatchAll();
         verify(mWifiMetrics).onRoamComplete(eq(WIFI_IFACE_NAME));
+        verify(mWifiBlocklistMonitor, times(2)).noteL2ConnectionEstablished(eq(TEST_BSSID_STR),
+                eq(mConnectedNetwork.SSID));
     }
 
     /**

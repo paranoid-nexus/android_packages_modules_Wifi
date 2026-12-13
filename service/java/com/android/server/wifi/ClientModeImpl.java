@@ -6119,6 +6119,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                         break;
                     }
                     handleNetworkConnectionEventInfo(config, connectionInfo);
+                    mWifiBlocklistMonitor.noteL2ConnectionEstablished(mLastBssid, config.SSID);
                     mWifiInfo.setMacAddress(mWifiNative.getMacAddress(mInterfaceName));
 
                     ScanDetailCache scanDetailCache =
@@ -7025,8 +7026,12 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                             (NetworkConnectionEventInfo) message.obj;
                     mLastNetworkId = connectionInfo.networkId;
                     mWifiMetrics.onRoamComplete(mInterfaceName);
-                    handleNetworkConnectionEventInfo(
-                            getConnectedWifiConfigurationInternal(), connectionInfo);
+                    WifiConfiguration roamedConfig = getConnectedWifiConfigurationInternal();
+                    handleNetworkConnectionEventInfo(roamedConfig, connectionInfo);
+                    if (roamedConfig != null) {
+                        mWifiBlocklistMonitor.noteL2ConnectionEstablished(
+                                connectionInfo.bssid, roamedConfig.SSID);
+                    }
                     mWifiInfo.setMacAddress(mWifiNative.getMacAddress(mInterfaceName));
                     updateLayer2Information();
                     updateCurrentConnectionInfo();
@@ -7802,13 +7807,17 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             mWifiMetrics.noteFirstL3ConnectionAfterBoot(true);
             updateCurrentConnectionInfo();
             sendConnectedState();
-            // Set the roaming policy for the currently connected network
+            // Set the roaming policy for the currently connected network.
+            // If the WifiConfiguration has a pinned BSSID (e.g. from a NetworkSuggestion with a
+            // specific BSSID), firmware roaming must be disabled: any inter-AP roam would update
+            // WifiNetworkAgentSpecifier's BSSID, which ConnectivityService treats as an immutable
+            // capability change and reaps the network.
             if (getClientRoleForMetrics(config)
                     != WifiStatsLog.WIFI_CONNECTION_RESULT_REPORTED__ROLE__ROLE_CLIENT_LOCAL_ONLY) {
                 if (isPrimary()) {
                     registerConnectivityDiagnosticsCallbackIfNeeded();
                     mWifiInjector.getWifiRoamingModeManager().applyWifiRoamingMode(
-                            mInterfaceName, mWifiInfo.getSSID());
+                            mInterfaceName, mWifiInfo.getSSID(), config.BSSID != null);
                 }
                 if (SdkLevel.isAtLeastV() && mWifiInjector.getWifiVoipDetector() != null) {
                     mWifiInjector.getWifiVoipDetector().notifyWifiConnected(true,

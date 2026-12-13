@@ -108,6 +108,11 @@ public class SelfRecoveryTest extends WifiBaseTest {
         verify(mActiveModeWarden).recoveryRestartWifi(SelfRecovery.REASON_WIFINATIVE_FAILURE,
                 true);
         reset(mActiveModeWarden);
+
+        mSelfRecovery.trigger(SelfRecovery.REASON_SUBSYSTEM_RESTART);
+        verify(mActiveModeWarden).recoveryRestartWifi(SelfRecovery.REASON_SUBSYSTEM_RESTART,
+                true);
+        reset(mActiveModeWarden);
     }
 
     /**
@@ -233,6 +238,7 @@ public class SelfRecoveryTest extends WifiBaseTest {
                 false);
     }
 
+
     /**
      * Verifies that invocations of {@link SelfRecovery#trigger(int)} for
      * REASON_LAST_RESORT_WATCHDOG are NOT limited to
@@ -331,18 +337,25 @@ public class SelfRecoveryTest extends WifiBaseTest {
 
     @Test
     public void testSelfRecoveryTriggeredMetrics() {
+        mSelfRecovery.trigger(-1);
+        ExtendedMockito.verify(() -> WifiStatsLog.write(WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED,
+                WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED__REASON__REASON_UNKNOWN,
+                WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED__RESULT__RES_INVALID_REASON,
+                -1L));
+
+        when(mClock.getWallClockMillis()).thenReturn(5000L);
         mSelfRecovery.trigger(SelfRecovery.REASON_SUBSYSTEM_RESTART);
         ExtendedMockito.verify(() -> WifiStatsLog.write(WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED,
                 WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED__REASON__REASON_SUBSYSTEM_RESTART,
-                WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED__RESULT__RES_INVALID_REASON,
-                -1L));
+                WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED__RESULT__RES_RESTART_SUCCESS,
+                5000L));
 
         when(mClock.getWallClockMillis()).thenReturn(10000L);
         mSelfRecovery.trigger(SelfRecovery.REASON_STA_IFACE_DOWN);
         ExtendedMockito.verify(() -> WifiStatsLog.write(WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED,
                 WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED__REASON__REASON_STA_IFACE_DOWN,
                 WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED__RESULT__RES_IFACE_DOWN,
-                10000L));
+                5000L));
 
         when(mClock.getWallClockMillis()).thenReturn(20000L);
         when(mWifiGlobals.isWifiInterfaceAddedSelfRecoveryEnabled()).thenReturn(false);

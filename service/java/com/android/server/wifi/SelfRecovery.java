@@ -198,7 +198,7 @@ public class SelfRecovery {
         mLastSelfRecoveryTimeStampMillis = mClock.getWallClockMillis();
         if (!(reason == REASON_LAST_RESORT_WATCHDOG || reason == REASON_WIFINATIVE_FAILURE
                   || reason == REASON_STA_IFACE_DOWN || reason == REASON_API_CALL
-                  || reason == REASON_IFACE_ADDED)) {
+                  || reason == REASON_SUBSYSTEM_RESTART || reason == REASON_IFACE_ADDED)) {
             Log.e(TAG, "Invalid trigger reason. Ignoring...");
             WifiStatsLog.write(WifiStatsLog.WIFI_SELF_RECOVERY_TRIGGERED,
                     convertSelfRecoveryReason(reason),
